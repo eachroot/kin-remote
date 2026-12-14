@@ -1,4 +1,4 @@
-module github.com/puremixlab/kin-remote
+module github.com/eachroot/kin-remote
 
 go 1.27.4
 
