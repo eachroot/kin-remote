@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eachroot/kin-remote/internal/relay"
+	"github.com/eachroot/kinlink/internal/relay"
 )
 
 func main() {

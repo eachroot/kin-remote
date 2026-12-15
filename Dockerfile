@@ -9,7 +9,7 @@ RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false \
 
 FROM scratch
 ARG RELAY_REVISION=local
-LABEL org.opencontainers.image.source="https://github.com/eachroot/kin-remote" \
+LABEL org.opencontainers.image.source="https://github.com/eachroot/kinlink" \
       org.opencontainers.image.revision="$RELAY_REVISION"
 COPY --from=build --chmod=0755 /out/kin-remote /kin-remote
 USER 65532:65532

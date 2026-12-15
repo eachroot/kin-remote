@@ -1,4 +1,4 @@
-module github.com/eachroot/kin-remote
+module github.com/eachroot/kinlink
 
 go 1.27.4
 
