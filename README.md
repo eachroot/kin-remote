@@ -2,6 +2,8 @@
 
 KinLink 为 [KinPage Mobile](https://github.com/eachroot/kinpage-mobile) 和 [KinPage](https://github.com/eachroot/kinpage) 提供设备中继。Windows 桌面主动建立 WSS 连接，手机通过 HTTPS 把请求发送给指定桌面。中继在内存中维护在线连接。设备授权、稿件和发布队列由 Windows 桌面管理。
 
+[KinLink 产品介绍](https://kinlink.eachroot.org/) 与设备中继分开。官方中继仍使用 `https://remote.ethna.me`，`kinlink.eachroot.com` 为规划地址。设备身份与中继地址相关，请勿手动替换已有配对中的域名。
+
 ## 构建和测试
 
 仓库名为 `kinlink`，沿用 `kin-remote` 作为可执行文件和容器名称。
