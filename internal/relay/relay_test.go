@@ -11,6 +11,12 @@ import (
 )
 
 func TestRelayRoutesOnlyAnAuthenticatedDesktop(t *testing.T) {
+	for _, mode := range []string{"current", "previous", "both"} {
+		t.Run(mode, func(t *testing.T) { routeMobileRequest(t, mode) })
+	}
+}
+
+func routeMobileRequest(t *testing.T, mode string) {
 	broker := NewRelay()
 	server := httptest.NewTLSServer(broker)
 	t.Cleanup(server.Close)
@@ -25,7 +31,12 @@ func TestRelayRoutesOnlyAnAuthenticatedDesktop(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.Header.Set("Authorization", auth)
-		req.Header.Set("X-Kinpage-Desktop-Id", "one desktop")
+		if mode != "previous" {
+			req.Header.Set("X-KinLink-Desktop-Id", "one desktop")
+		}
+		if mode != "current" {
+			req.Header.Set("X-Kinpage-Desktop-Id", "one desktop")
+		}
 		req.Header.Set("Idempotency-Key", "one operation")
 		res, err := server.Client().Do(req)
 		if err != nil {
@@ -60,6 +71,23 @@ func TestRelayRoutesOnlyAnAuthenticatedDesktop(t *testing.T) {
 	if got := send(path, "Basic anything"); got != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated status %d", got)
 	}
+	for _, other := range []string{"X-Kinpage-Desktop-Id", "X-KinLink-Desktop-Id"} {
+		req, err := http.NewRequest(http.MethodGet, server.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+credential)
+		req.Header.Set("X-KinLink-Desktop-Id", "one desktop")
+		req.Header.Add(other, "another desktop")
+		res, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusPreconditionFailed {
+			t.Fatalf("ambiguous target returned %d", res.StatusCode)
+		}
+	}
 	if got := send(desktopPath+keyID(key)+"/v0/close", "Bearer "+credential); got != http.StatusNotFound {
 		t.Fatalf("internal path status %d", got)
 	}
@@ -81,5 +109,15 @@ func TestRelayRoutesOnlyAnAuthenticatedDesktop(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("desktop did not receive the request")
+	}
+}
+
+func TestRejectCoalescedDesktopIDs(t *testing.T) {
+	for _, name := range []string{"X-KinLink-Desktop-Id", "X-Kinpage-Desktop-Id"} {
+		h := make(http.Header)
+		h.Set(name, "first, second")
+		if _, ok := targetDesktop(h); ok {
+			t.Fatal("accepted conflicting desktop identifiers in a single header")
+		}
 	}
 }

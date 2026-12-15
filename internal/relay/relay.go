@@ -82,11 +82,16 @@ func (s *Relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	desktopID, ok := targetDesktop(r.Header)
+	if !ok {
+		writeError(w, http.StatusPreconditionFailed, "desktop_mismatch")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), requestLimit)
 	defer cancel()
 	result, err := current.call(ctx, request{
 		Method: r.Method, Path: path, Query: r.URL.RawQuery, Credential: credential, Body: body,
-		DesktopID: r.Header.Get("X-Kinpage-Desktop-Id"), OperationID: r.Header.Get("Idempotency-Key"),
+		DesktopID: desktopID, OperationID: r.Header.Get("Idempotency-Key"),
 	})
 	switch {
 	case errors.Is(err, errOffline):
@@ -100,6 +105,21 @@ func (s *Relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(result.Status)
 		_, _ = w.Write(result.Body)
 	}
+}
+
+// Never let a proxy and a desktop choose different targets during the rename.
+func targetDesktop(headers http.Header) (string, bool) {
+	current, old := headers.Values("X-KinLink-Desktop-Id"), headers.Values("X-Kinpage-Desktop-Id")
+	if len(current) > 1 || len(old) > 1 ||
+		strings.Contains(headers.Get("X-KinLink-Desktop-Id"), ",") ||
+		strings.Contains(headers.Get("X-Kinpage-Desktop-Id"), ",") ||
+		(len(current) == 1 && len(old) == 1 && current[0] != old[0]) {
+		return "", false
+	}
+	if len(current) == 1 {
+		return current[0], true
+	}
+	return headers.Get("X-Kinpage-Desktop-Id"), true
 }
 
 func (s *Relay) attach(w http.ResponseWriter, r *http.Request) {
