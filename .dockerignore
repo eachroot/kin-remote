@@ -5,3 +5,6 @@ kin-remote
 kin-remote.exe
 **/*.pem
 **/*.key
+.github/
+site/
+tests/
