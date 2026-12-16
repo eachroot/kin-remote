@@ -46,7 +46,7 @@ func main() {
 		broker.Close()
 		_ = server.Close()
 	}()
-	log.Printf("kin-remote listening on %s", *listen)
+	log.Printf("KinLink listening on %s", *listen)
 	if *certificate == "" {
 		err = server.ListenAndServe()
 	} else {
