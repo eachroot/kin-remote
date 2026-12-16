@@ -22,5 +22,5 @@ services:
     networks: [proxy]
 networks:
   proxy:
-    name: ${KINPAGE_PROXY_NETWORK:-my_net}
+    name: ${KINLINK_PROXY_NETWORK:-my_net}
     external: true
