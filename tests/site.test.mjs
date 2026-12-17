@@ -20,10 +20,30 @@ test("the Pages artifact contains only public site files", () => {
   assert.deepEqual(filesUnder().sort(), [
     "assets/Inter-LICENSE.txt", "assets/InterVariable.woff2", "assets/eachroot.svg",
     "assets/icon.svg", "assets/landscape.svg", "assets/site.css", "assets/site.js",
-    "index.html", "robots.txt", "share.png", "sitemap.xml", "zh/index.html",
+    "favicon.ico", "index.html", "robots.txt", "share.png", "sitemap.xml", "zh/index.html",
   ].sort());
   new Script(read("assets/site.js"));
   assert.ok(read("robots.txt").includes(origin + "sitemap.xml"));
+});
+
+test("the fallback ICO contains all four advertised PNG sizes", () => {
+  const icon = readFileSync(new URL("favicon.ico", site));
+  assert.deepEqual([...icon.subarray(0, 6)], [0, 0, 1, 0, 4, 0]);
+  const sizes = [];
+  for (let i = 0; i < 4; i++) {
+    const entry = 6 + 16 * i;
+    const size = icon[entry];
+    const length = icon.readUInt32LE(entry + 8);
+    const offset = icon.readUInt32LE(entry + 12);
+    assert.equal(icon[entry + 1], size);
+    assert.ok(offset + length <= icon.length);
+    const png = icon.subarray(offset, offset + length);
+    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+    sizes.push(size);
+  }
+  assert.deepEqual(sizes.sort((a, b) => a - b), [16, 32, 48, 64]);
 });
 
 for (const [lang, prefix] of [["en", ""], ["zh-CN", "zh/"]]) {
@@ -35,6 +55,12 @@ for (const [lang, prefix] of [["en", ""], ["zh-CN", "zh/"]]) {
     assert.ok(html.includes('property="og:image" content="' + origin + 'share.png"'));
     assert.ok(html.includes(`<html lang="${lang}">`));
     assert.ok(html.includes(`rel="canonical" href="${origin + prefix}"`));
+    const icons = [...html.matchAll(/<link rel="icon" href="([^"]+)" type="([^"]+)" sizes="([^"]+)"/g)]
+      .map(([, href, type, sizes]) => [new URL(href, origin + prefix).pathname, type, sizes]);
+    assert.deepEqual(icons, [
+      ["/favicon.ico", "image/x-icon", "16x16 32x32 48x48 64x64"],
+      ["/assets/icon.svg", "image/svg+xml", "any"],
+    ]);
     assert.ok(read("sitemap.xml").includes(`<loc>${origin + prefix}</loc>`));
     assert.equal(html.match(/<h1>/g)?.length, 1);
     for (const host of ["eachroot.org", "kinpin.eachroot.org"]) {
