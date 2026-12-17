@@ -36,6 +36,8 @@ Choose **Publish** on Android, confirm the target site once, then open **Publish
 
 [Recover a receipt or check for duplicates](https://docs.eachroot.org/kinlink/send.html)
 
+The [official relay health check](https://kinlink.eachroot.com/healthz) returns HTTP `204` with an empty body when the relay is reachable. Check the paired computer’s status separately on your phone.
+
 ## Run your own relay
 
 Windows opens an outbound WebSocket over TLS (WSS). Android sends HTTPS requests to the same relay. KinLink keeps live connections in memory. Windows manages device permissions, drafts, the queue and receipts. Use a relay you trust because it forwards the device credential and request body.
@@ -96,11 +98,13 @@ Enter the new HTTPS origin in Mobile Remote. Restart KinPage, check that it kept
 
 ## Relay protocol
 
-Windows upgrades `GET /remote/v1/connect` with its installation credential as a Bearer token. KinLink uses the SHA-256 digest of that credential to route requests. Android sends a pairing or device Bearer credential under `/remote/v1/desktops/{hostId}/`.
+[KinPage for Windows](https://github.com/eachroot/kinpage) upgrades `GET /remote/v1/connect` to a WebSocket using its installation credential as a Bearer token. KinLink uses the SHA-256 digest of that credential to route requests.
+
+Android generates a device token before pairing. It sends `Authorization: Bearer <device-token>` for the pairing request and reuses the same token for subsequent requests. The temporary code from the QR link goes in the JSON body of `POST pair`. All paths below are relative to `/remote/v1/desktops/{hostId}/`.
 
 | Method and relative path | Purpose |
 | --- | --- |
-| `POST pair` | Redeem a temporary pairing credential |
+| `POST pair` | Send `{"code":"<pairing-code>","name":"<device-name>"}` to authorize the device. |
 | `GET mobile/workspace` · `GET mobile/sites` | Read the desktop workspace and available sites |
 | `POST mobile/publish-tasks` | Submit a confirmed post with an operation ID |
 | `GET mobile/publish-tasks` · `GET mobile/publish-tasks/{taskId}` | List tasks or recover one receipt |

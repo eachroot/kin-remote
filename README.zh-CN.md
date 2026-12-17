@@ -34,6 +34,8 @@
 
 [找回回执与排查重复发文](https://docs.eachroot.org/zh/kinlink/send.html)
 
+[官方中继健康检查](https://kinlink.eachroot.com/healthz)返回 HTTP `204` 且响应体为空，表示中继可达。要确认配对的电脑是否在线，请在手机上查看它的连接状态。
+
 ## 自建中继
 
 Windows 主动建立加密 WebSocket（WSS）连接。手机通过 HTTPS 把请求发往同一个中继。邻通在内存中维护在线连接，电脑管理设备授权、稿件、发布队列和回执。中继会转发设备凭据和请求正文，请选择可信的服务。
@@ -86,11 +88,13 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://relay.example.com/healthz
 
 ## /remote/v1 接口
 
-Windows 通过 `GET /remote/v1/connect` 升级到 WebSocket，使用安装凭据作为 Bearer 令牌。中继用该凭据的 SHA-256 摘要定位目标电脑。手机使用配对或设备 Bearer 凭据，以下路径均以 `/remote/v1/desktops/{hostId}/` 开头。
+[Windows 版邻页](https://github.com/eachroot/kinpage)通过 `GET /remote/v1/connect` 升级到 WebSocket，使用安装凭据作为 Bearer 令牌。中继用该凭据的 SHA-256 摘要定位目标电脑。
+
+手机在配对前生成设备令牌。配对请求使用 `Authorization: Bearer <device-token>`，后续请求沿用同一个设备令牌。二维码里的临时配对码放在 `POST pair` 的 JSON 请求体中。以下路径均以 `/remote/v1/desktops/{hostId}/` 开头。
 
 | 方法和相对路径 | 用途 |
 | --- | --- |
-| `POST pair` | 用临时配对凭据申请授权 |
+| `POST pair` | 发送 `{"code":"<pairing-code>","name":"<device-name>"}` 申请设备授权 |
 | `GET mobile/workspace` · `GET mobile/sites` | 读取工作区和可选站点 |
 | `POST mobile/publish-tasks` | 携带操作 ID 提交已确认的稿件 |
 | `GET mobile/publish-tasks` · `GET mobile/publish-tasks/{taskId}` | 列出任务或找回单个任务的回执 |
