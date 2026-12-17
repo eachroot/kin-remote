@@ -1,24 +1,52 @@
-# KinLink · 设备中继
+<a name="kinlink--设备中继"></a>
 
-[EachRoot（森邻）](https://github.com/eachroot) 的 **KinLink（邻通）** 让 [KinPage Mobile（邻页移动端）](https://github.com/eachroot/kinpage-mobile) 和 [KinPage（邻页）](https://github.com/eachroot/kinpage) 协同写作与发布。[KinLink 仓库](https://github.com/eachroot/kinlink)提供设备中继服务。为保持已有部署可用，服务程序和容器沿用 `kin-remote`。
+# <img src="site/assets/icon.svg" width="32" height="32" alt=""> KinLink
 
-KinLink 通过 `kinlink://pair` 配对。Windows 桌面主动建立 WSS 连接，手机通过 HTTPS 把请求发送给指定桌面。中继在内存中维护在线连接。设备授权、稿件和发布队列由 Windows 桌面管理。
+**English** · [简体中文](README.zh-CN.md) · [Website](https://kinlink.eachroot.org/) · [EachRoot](https://github.com/eachroot)
 
-## 域名规划与切换验收
+**Write on Android. Publish on Windows.**
 
-[KinLink 官网](https://kinlink.eachroot.org/) 提供[中文配对指南](https://kinlink.eachroot.org/zh/#guide)和交稿步骤。
+Choose a site and send a draft from [KinPage Mobile](https://github.com/eachroot/kinpage-mobile). KinLink forwards it to [KinPage on Windows](https://kinpage.eachroot.org/). Your computer checks permissions, runs the publishing task and sends the result back to your phone.
 
-新配对默认中继为 `https://kinlink.eachroot.com`，保留 `/remote/v1` 接口与 HTTPS、WSS 传输方式。中继子域直接处理请求，不跳转到官网。
+**[Pair your devices →](https://docs.eachroot.org/kinlink/pair.html)** · [Send a draft](https://docs.eachroot.org/kinlink/send.html) · [Run your own relay](#run-your-own-relay)
 
-[桌面端](https://github.com/eachroot/kinpage/blob/main/windows/internal/remoteworkspace/host.go)用中继源地址派生主机标识，[设备授权](https://github.com/eachroot/kinpage/blob/main/windows/internal/remoteworkspace/devices.go)也绑定这个地址。切换域名会改变主机标识，手机保存的原连接无法直接复用。
+<p align="center"><img src="site/assets/landscape.svg" width="420" alt="A phone and a desktop connected across a lake"></p>
 
-1. 切换前核对待发稿件和在途任务，确认已受理任务的结果，避免在新连接上重复提交。
-2. 配好新域名的 DNS、TLS 和代理，验证 `/healthz` 返回 204、`/remote/v1/connect` 可建立认证 WebSocket 连接。更新桌面中继设置，重新生成 `kinlink://pair` 二维码供手机扫码。
-3. 用测试站点核对配对后的工作区，提交带图稿件。模拟回执丢失后使用同一操作 ID 重试，应只生成一个任务。确认离线时返回 503，重连后能查询任务，撤销授权后返回 401。
+## Pair with the official relay
 
-## 构建和测试
+You can use the hosted relay without deploying this repository. Create a site on Windows, install the [Android build](https://docs.eachroot.org/kinlink/android.html) and keep both devices online.
 
-使用 Go 1.27.4。
+1. **Windows** — Enable **Mobile Remote** in **Settings → More Settings → Plugins** and open its settings. In the standalone 0.2.0 app, use **Settings → Mobile Remote**.
+2. **Relay** — Set `https://kinlink.eachroot.com` as the relay address. Use the origin alone, without `/remote/v1`. Once connected, generate a fresh QR code. Keep the code and `kinlink://pair` link private.
+3. **Android** — Open **Settings → Desktop connection → Pair desktop**. Scan the QR code or paste the link. Check the computer and relay before confirming.
+4. **Check the connection** — Select the paired computer. It should be online and list your site. If the site is missing, check the selected desktop and its publishing permissions before sending a draft.
+
+If you used the retired relay, check your pending tasks on Windows first. Set the new address and pair again. A saved pairing belongs to the original relay address.
+
+## Follow a draft to publication
+
+Choose **Publish** on Android, confirm the target site once, then open **Publish Tasks**. Once Windows accepts the draft, the phone can disconnect. Wait for the final result and open the article link to check what readers see.
+
+| What you see | What to do |
+| --- | --- |
+| The phone lost the receipt | Reopen the original task on the same desktop. Keep the confirmed draft unchanged so a retry can reuse the operation ID. Starting a new submission can create a second article. |
+| Desktop offline (`503`) | Reopen KinPage on Windows. Wait for it to reconnect, then check the same task. |
+| Authorization failed (`401`) | Check the Windows device list and existing tasks before pairing again. Revoke a lost phone in Mobile Remote. |
+| Desktop mismatch (`412`) | Check the relay, computer and selected library before resending. |
+
+[Recover a receipt or check for duplicates](https://docs.eachroot.org/kinlink/send.html)
+
+## Run your own relay
+
+Windows opens an outbound WebSocket over TLS (WSS). Android sends HTTPS requests to the same relay. KinLink keeps live connections in memory. Windows manages device permissions, drafts, the queue and receipts. Use a relay you trust because it forwards the device credential and request body.
+
+The executable and container retain the name `kin-remote` for existing deployments. See the [self-hosting guide](https://docs.eachroot.org/hosting/kinlink.html) for a full connection test.
+
+<a name="构建和测试"></a>
+
+### Build and test locally
+
+Use Go 1.27.4 as specified in [go.mod](go.mod). Run from the repository root.
 
 ```sh
 go test ./...
@@ -26,9 +54,13 @@ go build -o kin-remote ./cmd/kin-remote
 ./kin-remote -listen 127.0.0.1:8781
 ```
 
-## Docker 部署
+In a second terminal, run `curl -i http://127.0.0.1:8781/healthz`. Expect HTTP `204` and an empty body. This checks the relay process. Pair test devices to check the full path.
 
-已停用的官方中继不再接受配对。设备切换到 `https://kinlink.eachroot.com` 时须重新扫码。设备授权绑定原始主机，HTTPS 和 WSS 不做跨域跳转。Compose 从 Go 源码构建镜像，将中继接入 Nginx 所在的私有 Docker 网络。网络名由 `KINLINK_PROXY_NETWORK` 指定，默认使用 `my_net`。Nginx 从私有网络访问 `kin-remote:8781`。
+<a name="docker-部署"></a>
+
+### Deploy with Docker
+
+[Compose](compose.yaml) builds the image from source. Put Nginx and the relay on the same existing private Docker network. Set `KINLINK_PROXY_NETWORK` to that network's name (default `my_net`). Nginx reaches `kin-remote:8781` over this network.
 
 ```sh
 export RELAY_IMAGE_TAG="$(git rev-parse HEAD)"
@@ -37,22 +69,42 @@ docker compose build
 docker compose up -d --no-build
 ```
 
-Nginx 的站点配置位于 [deploy/nginx/kinlink.eachroot.com.conf](deploy/nginx/kinlink.eachroot.com.conf)。将其装入 Nginx 的虚拟主机目录。Cloudflare DNS 为公网入口启用代理，Nginx 的 TLS 证书需覆盖 `kinlink.eachroot.com`。修改 Nginx 配置后，执行 `nginx -t` 并重载。代理保留路径、查询参数、授权头、发布幂等键和 WebSocket Upgrade。
-
-先更新中继，再更新手机和桌面。过渡期接受 `X-KinLink-Desktop-Id` 和旧版 `X-Kinpage-Desktop-Id`，两者同时出现时值必须相同。重复或冲突的请求头返回 412，不转发发布请求。配对和任务的请求体、操作 ID 与 WebSocket 帧保持不变。
+1. Adapt the [Nginx virtual host](deploy/nginx/kinlink.eachroot.com.conf) to your hostname, certificate and upstream. The example expects proxied Cloudflare DNS and restricts origin traffic to Cloudflare. Match these rules to your own proxy setup.
+2. Serve HTTPS and WSS directly on the relay host. Preserve `/remote/v1/` paths, queries, authorization, desktop IDs, `Idempotency-Key` and WebSocket upgrades. Avoid cross-host redirects, caching and credential logging.
+3. Install the configuration, run `nginx -t` and reload Nginx. Replace the example host below. Expect `204`.
 
 ```sh
-curl -fsS -o /dev/null -w '%{http_code}\n' https://kinlink.eachroot.com/healthz
+curl -fsS -o /dev/null -w '%{http_code}\n' https://relay.example.com/healthz
 ```
 
-健康检查返回 `204`。在同一地址替换中继容器后，Windows 会重新建立连接，手机可继续使用已有的配对身份和任务 ID。回滚时，将 `RELAY_IMAGE_TAG` 指向本机保留的上一版镜像，再运行 `docker compose up -d --no-build`。
+Enter the new HTTPS origin in Mobile Remote. Restart KinPage, check that it kept the address and [pair a test phone](https://docs.eachroot.org/kinlink/pair.html).
 
-从旧部署升级时，先启动新容器，再替换并重载 Nginx 站点配置。公网健康检查通过后，停止旧容器，让桌面连接到新容器。
+<a name="域名规划与切换验收"></a>
 
-## /remote/v1 接口
+## Upgrade or change relay addresses
 
-- Windows 通过 `GET /remote/v1/connect` 升级到 WebSocket，使用安装凭据作为 Bearer。中继用该凭据的 SHA-256 摘要标识目标桌面。
-- 手机使用 `/remote/v1/desktops/{hostId}/` 下的 `POST pair`、`GET mobile/workspace`、`GET mobile/sites`、`GET/POST mobile/publish-tasks` 和 `GET mobile/publish-tasks/{taskId}`，携带自己的 Bearer 凭据。
-- 中继将方法、路径、查询参数、请求体、设备凭据、`X-KinLink-Desktop-Id` 和 `Idempotency-Key` 传给目标桌面。桌面核对设备权限并返回状态码和响应体。桌面离线时中继返回 `503`。
+**Same address.** Upgrade the relay before either client. When moving from a separate legacy deployment, bring up the new container first, point Nginx at it and reload. Confirm public health before stopping the old container. Windows reconnects at the same origin, so the phone can keep its pairing and task IDs. To roll back, point `RELAY_IMAGE_TAG` at the previous local image tag and run `docker compose up -d --no-build`.
 
-WebSocket 请求帧使用 `id`、`method`、`path`、`query`、`credential`、`desktopId`、`operationId` 和 `body`。响应帧使用相同的 `id`，以及 `status` 和 `body`。`body` 是 Base64 编码的字节数据。
+**New address.** Windows [derives the host identity](https://github.com/eachroot/kinpage/blob/main/windows/internal/remoteworkspace/host.go) from the relay origin and [binds permissions](https://github.com/eachroot/kinpage/blob/main/windows/internal/remoteworkspace/devices.go) to it. The previous phone connection cannot be reused.
+
+1. Reconcile pending drafts and accepted jobs before switching. Keep their original receipts to avoid duplicate submissions.
+2. Configure DNS, TLS and the proxy. Check `/healthz` for `204` and an authenticated WebSocket upgrade at `/remote/v1/connect`. Change the address on Windows, generate a new code and pair again.
+3. Verify the workspace and submit a post with a picture to a test site. Simulate a lost receipt and retry with the same operation ID. Expect one task and one article.
+4. Check for `503` while the desktop is offline. Reconnect and retrieve the task, then revoke the test phone and confirm that its credential returns `401`.
+
+<a name="remotev1-接口"></a>
+
+## Relay protocol
+
+Windows upgrades `GET /remote/v1/connect` with its installation credential as a Bearer token. KinLink uses the SHA-256 digest of that credential to route requests. Android sends a pairing or device Bearer credential under `/remote/v1/desktops/{hostId}/`.
+
+| Method and relative path | Purpose |
+| --- | --- |
+| `POST pair` | Redeem a temporary pairing credential |
+| `GET mobile/workspace` · `GET mobile/sites` | Read the desktop workspace and available sites |
+| `POST mobile/publish-tasks` | Submit a confirmed post with an operation ID |
+| `GET mobile/publish-tasks` · `GET mobile/publish-tasks/{taskId}` | List tasks or recover one receipt |
+
+Use `X-KinLink-Desktop-Id`. During migration the relay also accepts `X-Kinpage-Desktop-Id`. If both appear, their values must match. Duplicate, comma-separated or conflicting values return `412` before forwarding. Pairing bodies, task bodies, operation IDs and WebSocket frames are unchanged.
+
+[Request frames](internal/relay/protocol.go) contain `id`, `method`, `path`, `query`, `credential`, `desktopId`, `operationId` and `body`. The relay maps `Idempotency-Key` to `operationId`. Windows checks permissions and replies with the same `id`, a `status` and a `body`. Frame bodies use Base64. The [relay implementation](internal/relay/relay.go) returns `503` if the selected desktop is offline.
